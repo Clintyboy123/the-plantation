@@ -361,7 +361,7 @@ server {
   self-hosted in `public/ring/draco/`) lit only by the Pretoria Gardens HDRI (`public/ring/pretoria_gardens_1k.hdr`,
   cut down from the 92 MB 4K EXR in Blender). It arrives with the first line, turns in Y and Z through the three lines
   until it faces the visitor exactly as the finale arrives, tipped towards them so the stone's table faces you
-  (like a ring on a display; X 1.0 rad), zooming in from small (x0.6 to x1.12), and leaves with the finale.
+  (like a ring on a display; X 1.0 rad), zooming in from small (x0.6 to x1.5, dropping slightly to stay centred), and leaves with the finale.
   Drag to turn it (mouse: any direction; touch: sideways, so vertical swipes still scroll); a "Drag to turn" hint
   shows until the first drag. The visitor's turn stays while they look and eases back (Easy Ease) once they scroll on.
   Desktop: words centred in the left 7 columns, ring in the right 5; tablet/phone: ring above the words. Polished

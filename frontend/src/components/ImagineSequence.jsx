@@ -130,7 +130,12 @@ function Ring({ s, last, className }) {
   const pose = useTransform(s, [0, end], [0, 1], { clamp: true });
   const [touched, setTouched] = useState(false);
   return (
-    <motion.div className={`relative h-[32vh] md:h-[38vh] lg:h-[62vh] ${className}`} style={{ opacity, y, filter }}>
+    <motion.div
+      // the box bleeds into the page margin (and the gutter on desktop) so the full-size ring has room;
+      // the canvas is transparent, so nothing is covered
+      className={`relative -mx-[var(--margin)] h-[34vh] md:h-[40vh] lg:-ml-[var(--gutter)] lg:h-[66vh] ${className}`}
+      style={{ opacity, y, filter }}
+    >
       <Suspense fallback={null}>
         <RingCanvas pose={pose} onInteract={() => setTouched(true)} />
       </Suspense>

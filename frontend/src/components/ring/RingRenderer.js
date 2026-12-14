@@ -22,24 +22,25 @@ const START = { x: 0.16, y: -1.15, z: 0.62 }; // radians: turned away and tilted
 // End: front-facing, with the top of the ring tipped towards the viewer (like looking down at a ring on a
 // display) so the stone's table faces you and the band reads as a soft ellipse.
 const END = { x: 1.0, y: 0, z: 0 };
-const SCALE = { from: 0.6, to: 1.12 }; // starts small, zooms in as you scroll
-const IVORY = '#f6f3ec'; // the page background behind it
+const SCALE = { from: 0.6, to: 1.5 }; // starts small, zooms in as you scroll (Clint 2026-12-14: bigger final zoom)
+// the tipped ring carries its weight low and its stone high, so it drops a little as it grows to stay centred
+const END_DROP = -0.35;
 const ENV_TURN = Math.PI * 0.62; // HDRI rotation
 const SHIMMER_SPEED = 0.11; // radians per second the light turns inside the stone while on screen
 
 export default class RingRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3; // a mild lift: the garden HDRI is darker than the sunset one
-    // opaque, in exactly the page's ivory: the diamond refracts what is behind it, and that should be the page
-    this.renderer.setClearColor(new THREE.Color(IVORY), 1);
+    // transparent: the canvas reaches into the empty margin beside the ring without ever covering the words
+    // (the diamond traces its own light from the HDRI, so it no longer needs a backdrop behind it)
+    this.renderer.setClearColor(0x000000, 0);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(IVORY);
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
     this.camera.position.set(0, 0, 9.5);
 
@@ -144,6 +145,7 @@ export default class RingRenderer {
       START.z + (END.z - START.z) * e,
     );
     this.pivot.scale.setScalar(SCALE.from + (SCALE.to - SCALE.from) * e);
+    this.pivot.position.y = END_DROP * e;
     this.render();
   }
 
