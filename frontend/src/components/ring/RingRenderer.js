@@ -154,7 +154,7 @@ export default class RingRenderer {
     );
     this.pivot.scale.setScalar(SCALE.from + (SCALE.to - SCALE.from) * e);
     this.pivot.position.y = END_DROP * e;
-    this.render();
+    this.requestRender();
   }
 
   rotateBy(dx, dy) {
@@ -163,7 +163,7 @@ export default class RingRenderer {
     const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * k);
     const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * k);
     this.user.quaternion.premultiply(qy).premultiply(qx);
-    this.render();
+    this.requestRender();
   }
 
   settle(duration = 1.1) {
@@ -174,7 +174,7 @@ export default class RingRenderer {
     const step = (now) => {
       const k = Math.min(1, (now - t0) / (duration * 1000));
       this.user.quaternion.slerpQuaternions(from, new THREE.Quaternion(), easyEaseFn(k));
-      this.render();
+      this.requestRender();
       if (k < 1) this.settleRaf = requestAnimationFrame(step);
     };
     this.settleRaf = requestAnimationFrame(step);
@@ -187,11 +187,33 @@ export default class RingRenderer {
     // keep the ring the same size on narrow (portrait) boxes: pull the camera back instead of cropping
     this.camera.position.z = width < height ? 9.5 * (height / width) * 0.82 : 9.5;
     this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
+  // At most one draw per frame. Scroll, drag, settle and resize all ask for a frame here; if this frame has
+  // already been drawn, the request is kept and drawn once on the next frame. (Drawing twice in one frame,
+  // once for the scroll and again for the shimmer, made the ring lag on phones.)
+  requestRender() {
+    if (this.drawnThisFrame) {
+      this.dirty = true;
+      return;
+    }
     this.render();
   }
 
   render() {
     if (!this.ready || this.disposed) return;
+    this.drawnThisFrame = true;
+    if (!this.frameReset) {
+      this.frameReset = requestAnimationFrame(() => {
+        this.frameReset = 0;
+        this.drawnThisFrame = false;
+        if (this.dirty) {
+          this.dirty = false;
+          this.render();
+        }
+      });
+    }
     if (this.diamonds?.length) {
       this.camera.updateMatrixWorld();
       const m = new THREE.Matrix4().makeRotationY(-(ENV_TURN + (this.shimmer || 0)));
@@ -215,7 +237,8 @@ export default class RingRenderer {
       this.shimmer = (this.shimmer || 0) + ((now - last) / 1000) * SHIMMER_SPEED;
       last = now;
       skip = half && !skip;
-      if (!skip) this.render();
+      // while the visitor scrolls or drags, that frame's draw already carries the shimmer forward
+      if (!skip && !this.drawnThisFrame) this.render();
       this.shimmerRaf = requestAnimationFrame(step);
     };
     this.shimmerRaf = requestAnimationFrame(step);
@@ -230,6 +253,7 @@ export default class RingRenderer {
     this.disposed = true;
     cancelAnimationFrame(this.settleRaf);
     this.stopShimmer();
+    cancelAnimationFrame(this.frameReset);
     this.hdr?.dispose();
     this.model?.traverse((o) => o.geometry?.dispose());
     this.materials?.forEach((m) => m.dispose());
