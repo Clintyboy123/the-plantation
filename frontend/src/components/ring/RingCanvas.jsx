@@ -19,6 +19,9 @@ export default function RingCanvas({ pose, onInteract, className = '' }) {
   const turnedAt = useRef(null); // the pose when the visitor last let go, while their turn is showing
 
   useEffect(() => {
+    // The page is first mounted hidden behind the logo intro, then mounted again as it appears. Skip the
+    // hidden copy: decoding the ring and lighting it twice would compete with the intro on slower phones.
+    if (canvas.current.closest('[data-stage="behind-intro"]')) return undefined;
     let r;
     try {
       r = new RingRenderer(canvas.current);

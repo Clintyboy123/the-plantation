@@ -80,8 +80,9 @@ function Reel({ moments, cta, ctaLabel }) {
   });
   useEffect(() => () => delete document.documentElement.dataset.reel, []);
 
-  // WebGL renderer
+  // WebGL renderer (not in the hidden copy of the page behind the logo intro: it is mounted again as it appears)
   useEffect(() => {
+    if (canvas.current?.closest('[data-stage="behind-intro"]')) return undefined;
     let r;
     try {
       r = new ReelGL(canvas.current);

@@ -86,7 +86,7 @@ export default function MainLayout({ children }) {
           }
         >
           {/* Remounted once when the intro starts to clear, so the hero's entrance plays in view */}
-          <main id="main" key={revealed ? 'live' : 'behind-intro'} className="flex-1">
+          <main id="main" key={revealed ? 'live' : 'behind-intro'} data-stage={revealed ? 'live' : 'behind-intro'} className="flex-1">
             {children}
           </main>
           <Footer />

@@ -73,8 +73,10 @@ export default function LogoIntro({ onReveal, onDone }) {
         hold = setTimeout(go, HOLD * 1000);
       }
     };
-    if (v.readyState >= 4) start();
-    v.addEventListener('canplaythrough', start);
+    // Start as soon as the first frames are in ('canplay'), not once the whole file could play through:
+    // the 431 KB video downloads ~3x faster than it plays even on slow 4G, so it never catches up.
+    if (v.readyState >= 3) start();
+    v.addEventListener('canplay', start);
     v.addEventListener('timeupdate', onTime);
     v.addEventListener('ended', go);
     v.addEventListener('error', go);
@@ -82,7 +84,7 @@ export default function LogoIntro({ onReveal, onDone }) {
       clearTimeout(notReady);
       clearTimeout(safety);
       clearTimeout(hold);
-      v.removeEventListener('canplaythrough', start);
+      v.removeEventListener('canplay', start);
       v.removeEventListener('timeupdate', onTime);
       v.removeEventListener('ended', go);
       v.removeEventListener('error', go);
@@ -128,7 +130,7 @@ export default function LogoIntro({ onReveal, onDone }) {
             <video
               ref={video}
               className="w-[100vw] max-w-none shrink-0 object-contain mix-blend-multiply md:w-[min(54vw,760px)]"
-              src={asset('intro/logo-write-on.mp4')}
+              src={asset('intro/logo-write-on.mp4?v=2')} // 960x540, 5.8 s: light enough to start on slow phones
               muted
               playsInline
               preload="auto"
