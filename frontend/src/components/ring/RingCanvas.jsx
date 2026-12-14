@@ -33,6 +33,17 @@ export default function RingCanvas({ pose, onInteract, className = '' }) {
     const box = canvas.current.parentElement;
     const ro = new ResizeObserver(([entry]) => r.resize(entry.contentRect.width, entry.contentRect.height));
     ro.observe(box);
+    // the diamond's shimmer runs only while the ring is on screen and the tab is visible
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let onScreen = false;
+    const sync = () => (onScreen && !document.hidden && !calm ? r.startShimmer() : r.stopShimmer());
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      sync();
+    });
+    io.observe(box);
+    document.addEventListener('visibilitychange', sync);
+    r.onReady = sync;
     r.setPose(pose.get());
     r.load({ model: asset('ring/solitaire-ring.glb'), hdr: asset('ring/pretoria_gardens_1k.hdr'), draco: asset('ring/draco/') })
       .then(() => {
@@ -43,6 +54,8 @@ export default function RingCanvas({ pose, onInteract, className = '' }) {
       .catch(() => {});
     return () => {
       ro.disconnect();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', sync);
       r.dispose();
       ring.current = null;
     };

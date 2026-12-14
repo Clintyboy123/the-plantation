@@ -364,8 +364,9 @@ server {
   (like a ring on a display; X 1.0 rad), zooming in from small (x0.6 to x1.12), and leaves with the finale.
   Drag to turn it (mouse: any direction; touch: sideways, so vertical swipes still scroll); a "Drag to turn" hint
   shows until the first drag. The visitor's turn stays while they look and eases back (Easy Ease) once they scroll on.
-  Desktop: words centred in the left 7 columns, ring in the right 5; tablet/phone: ring above the words. Platinum band
-  as supplied; the stone is a faceted diamond lit by the same HDRI turned upside down (light out of the pavilion).
+  Desktop: words centred in the left 7 columns, ring in the right 5; tablet/phone: ring above the words. Polished
+  yellow-gold band; the stone is ray-traced (`ring/DiamondMaterial.js`, three-mesh-bvh): real refraction, internal
+  bounces and coloured fire, with a slow shimmer while the ring is on screen (off for reduced motion).
   three.js (0.187) is lazy-loaded, so it is only downloaded on the Weddings page (~160 KB gzipped). Frames are drawn
   only when the scroll moves. Reduced motion: no ring. Dev only: `window.__ring` is the renderer.
   Check the model's and the HDRI's licences allow use on a commercial website.

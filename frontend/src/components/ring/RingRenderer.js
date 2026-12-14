@@ -3,9 +3,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { easyEaseFn } from '../../utils/motion';
+import { createDiamondMaterial, prepareGemGeometry, updateDiamond } from './DiamondMaterial';
 
-// The engagement ring, lit only by the "Pretoria Gardens" HDRI (image-based lighting: no lamps), rendered on
-// demand: a frame is drawn only when the pose changes (scroll) or the canvas resizes, never in a loop.
+// The engagement ring, lit only by the "Pretoria Gardens" HDRI (image-based lighting: no lamps): a polished
+// yellow-gold band and a ray-traced diamond (DiamondMaterial: real refraction, internal bounces and fire).
+// Frames are drawn when the pose changes (scroll, drag); while the ring is on screen a slow shimmer loop also
+// runs, turning the light inside the stone only, so the facets keep catching it like a real diamond.
 //
 // Model: public/ring/solitaire-ring.glb (Draco-compressed; decoder self-hosted in public/ring/draco/).
 // In the file the ring stands upright, facing the camera, stone on top. That is the end pose; the scroll
@@ -21,6 +24,8 @@ const START = { x: 0.16, y: -1.15, z: 0.62 }; // radians: turned away and tilted
 const END = { x: 1.0, y: 0, z: 0 };
 const SCALE = { from: 0.6, to: 1.12 }; // starts small, zooms in as you scroll
 const IVORY = '#f6f3ec'; // the page background behind it
+const ENV_TURN = Math.PI * 0.62; // HDRI rotation
+const SHIMMER_SPEED = 0.11; // radians per second the light turns inside the stone while on screen
 
 export default class RingRenderer {
   constructor(canvas) {
@@ -54,49 +59,62 @@ export default class RingRenderer {
     draco_.dispose();
     if (this.disposed) return;
 
-    // HDRI -> prefiltered environment for reflections and refraction
+    // HDRI -> prefiltered environment for the gold's reflections; the raw (equirectangular) HDRI is kept for the
+    // diamond, which traces its own rays into it
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     hdrTex.mapping = THREE.EquirectangularReflectionMapping;
     this.env = pmrem.fromEquirectangular(hdrTex).texture;
-    hdrTex.dispose();
     pmrem.dispose();
+    hdrTex.generateMipmaps = true;
+    hdrTex.minFilter = THREE.LinearMipmapLinearFilter;
+    hdrTex.magFilter = THREE.LinearFilter;
+    hdrTex.needsUpdate = true;
+    this.hdr = hdrTex;
     this.scene.environment = this.env;
-    this.scene.environmentRotation.set(0, Math.PI * 0.62, 0); // turns the garden so its brightest light rims the band
+    this.scene.environmentRotation.set(0, ENV_TURN, 0); // turns the garden so its brightest light rims the band
 
-    // Materials: the band keeps its supplied platinum colour; the stone becomes a diamond.
+    // Polished 18ct yellow gold: gold reflectance, warmed slightly past the textbook value (linear F0
+    // ~ 1.0, 0.77, 0.34) because the garden HDRI's greens otherwise read olive on the band; a very fine polish
+    // (low roughness) and a whisper of clearcoat for the wet highlight of a new ring.
     const metal = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0.54, 0.54, 0.546), // from the model ('Metal 01', linear)
+      color: new THREE.Color(1.0, 0.64, 0.24),
       metalness: 1,
       roughness: 0.1,
-      envMapIntensity: 1.35,
+      envMapIntensity: 1.9,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.08,
     });
-    // A clear (transmissive) stone vanishes against a plain ivory page, so the diamond is drawn the way it
-    // reads in photographs: hard bright facets with a touch of iridescent fire.
-    const diamond = new THREE.MeshPhysicalMaterial({
+    // fallback stone if the ray-traced diamond cannot be built on this device
+    const fallbackDiamond = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       metalness: 0.45,
       roughness: 0,
       flatShading: true,
-      ior: 2.42, // diamond: strong facet reflections
-      specularIntensity: 1,
-      // the same HDRI, turned upside down for the stone only: in a real diamond light enters the top
-      // and bounces back out of the pavilion, so the lower facets glow with sky rather than mirroring the ground
+      ior: 2.42,
       envMap: this.env,
       envMapIntensity: 3.4,
-      clearcoat: 1,
-      clearcoatRoughness: 0,
-      iridescence: 0.5,
-      iridescenceIOR: 2.0,
-      iridescenceThicknessRange: [180, 620],
     });
-    diamond.envMapRotation.set(Math.PI, 0, 0);
+    fallbackDiamond.envMapRotation.set(Math.PI, 0, 0);
+    const diamond = fallbackDiamond;
     this.materials = [metal, diamond];
 
     const root = gltf.scene;
+    this.diamonds = [];
     root.traverse((o) => {
       if (!o.isMesh) return;
       const old = o.material;
-      o.material = old?.name === 'Metal 01' ? metal : diamond;
+      if (old?.name === 'Metal 01') {
+        o.material = metal;
+      } else {
+        try {
+          o.geometry = prepareGemGeometry(o.geometry);
+          o.material = createDiamondMaterial(o.geometry, this.hdr);
+          this.diamonds.push(o.material);
+          this.materials.push(o.material);
+        } catch {
+          o.material = diamond;
+        }
+      }
       old?.dispose?.();
     });
 
@@ -113,6 +131,7 @@ export default class RingRenderer {
 
     this.ready = true;
     this.setPose(this.t);
+    this.onReady?.();
   }
 
   setPose(t) {
@@ -163,12 +182,41 @@ export default class RingRenderer {
 
   render() {
     if (!this.ready || this.disposed) return;
+    if (this.diamonds?.length) {
+      this.camera.updateMatrixWorld();
+      const m = new THREE.Matrix4().makeRotationY(-(ENV_TURN + (this.shimmer || 0)));
+      for (const d of this.diamonds) {
+        updateDiamond(d, this.camera, this.renderer);
+        d.uniforms.envRotation.value.setFromMatrix4(m);
+      }
+    }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Slow drift of the light inside the stone while the ring is visible: the facets keep flashing and the fire
+  // moves, as a real diamond does under a moving eye. Off when hidden or when the visitor prefers less motion.
+  startShimmer() {
+    if (this.shimmerRaf || !this.diamonds?.length) return;
+    let last = performance.now();
+    const step = (now) => {
+      this.shimmer = (this.shimmer || 0) + ((now - last) / 1000) * SHIMMER_SPEED;
+      last = now;
+      this.render();
+      this.shimmerRaf = requestAnimationFrame(step);
+    };
+    this.shimmerRaf = requestAnimationFrame(step);
+  }
+
+  stopShimmer() {
+    cancelAnimationFrame(this.shimmerRaf);
+    this.shimmerRaf = 0;
   }
 
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.settleRaf);
+    this.stopShimmer();
+    this.hdr?.dispose();
     this.model?.traverse((o) => o.geometry?.dispose());
     this.materials?.forEach((m) => m.dispose());
     this.env?.dispose();
