@@ -7,8 +7,8 @@ import { createDiamondMaterial, prepareGemGeometry, updateDiamond } from './Diam
 
 // The engagement ring, lit only by the "Pretoria Gardens" HDRI (image-based lighting: no lamps): a polished
 // yellow-gold band and a ray-traced diamond (DiamondMaterial: real refraction, internal bounces and fire).
-// Frames are drawn when the pose changes (scroll, drag); while the ring is on screen a slow shimmer loop also
-// runs, turning the light inside the stone only, so the facets keep catching it like a real diamond.
+// Frames are drawn only when the pose changes (scroll, drag, settle) or the canvas resizes; the stone's facets
+// catch the light as the ring turns. (An idle shimmer loop was removed 2026-12-14: archive/2026-12-14-diamond-shimmer.)
 //
 // Model: public/ring/solitaire-ring.glb (Draco-compressed; decoder self-hosted in public/ring/draco/).
 // In the file the ring stands upright, facing the camera, stone on top. That is the end pose; the scroll
@@ -26,7 +26,6 @@ const SCALE = { from: 0.6, to: 1.5 }; // starts small, zooms in as you scroll (C
 // the tipped ring carries its weight low and its stone high, so it drops a little as it grows to stay centred
 const END_DROP = -0.35;
 const ENV_TURN = Math.PI * 0.62; // HDRI rotation
-const SHIMMER_SPEED = 0.11; // radians per second the light turns inside the stone while on screen
 
 export default class RingRenderer {
   constructor(canvas) {
@@ -140,7 +139,6 @@ export default class RingRenderer {
     if (this.disposed) return;
     this.ready = true;
     this.setPose(this.t);
-    this.onReady?.();
   }
 
   setPose(t) {
@@ -191,8 +189,7 @@ export default class RingRenderer {
   }
 
   // At most one draw per frame. Scroll, drag, settle and resize all ask for a frame here; if this frame has
-  // already been drawn, the request is kept and drawn once on the next frame. (Drawing twice in one frame,
-  // once for the scroll and again for the shimmer, made the ring lag on phones.)
+  // already been drawn, the request is kept and drawn once on the next frame.
   requestRender() {
     if (this.drawnThisFrame) {
       this.dirty = true;
@@ -216,7 +213,7 @@ export default class RingRenderer {
     }
     if (this.diamonds?.length) {
       this.camera.updateMatrixWorld();
-      const m = new THREE.Matrix4().makeRotationY(-(ENV_TURN + (this.shimmer || 0)));
+      const m = new THREE.Matrix4().makeRotationY(-ENV_TURN);
       for (const d of this.diamonds) {
         updateDiamond(d, this.camera, this.renderer);
         d.uniforms.envRotation.value.setFromMatrix4(m);
@@ -225,34 +222,9 @@ export default class RingRenderer {
     this.renderer.render(this.scene, this.camera);
   }
 
-  // Slow drift of the light inside the stone while the ring is visible: the facets keep flashing and the fire
-  // moves, as a real diamond does under a moving eye. Off when hidden or when the visitor prefers less motion.
-  startShimmer() {
-    if (this.shimmerRaf || !this.diamonds?.length) return;
-    let last = performance.now();
-    let skip = false;
-    // phones draw the shimmer at half rate (30 fps): the drift is slow, so it looks the same and saves battery
-    const half = window.matchMedia('(pointer: coarse)').matches;
-    const step = (now) => {
-      this.shimmer = (this.shimmer || 0) + ((now - last) / 1000) * SHIMMER_SPEED;
-      last = now;
-      skip = half && !skip;
-      // while the visitor scrolls or drags, that frame's draw already carries the shimmer forward
-      if (!skip && !this.drawnThisFrame) this.render();
-      this.shimmerRaf = requestAnimationFrame(step);
-    };
-    this.shimmerRaf = requestAnimationFrame(step);
-  }
-
-  stopShimmer() {
-    cancelAnimationFrame(this.shimmerRaf);
-    this.shimmerRaf = 0;
-  }
-
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.settleRaf);
-    this.stopShimmer();
     cancelAnimationFrame(this.frameReset);
     this.hdr?.dispose();
     this.model?.traverse((o) => o.geometry?.dispose());
