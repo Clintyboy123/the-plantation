@@ -367,8 +367,10 @@ server {
   Desktop: words centred in the left 7 columns, ring in the right 5; tablet/phone: ring above the words. Polished
   yellow-gold band; the stone is ray-traced (`ring/DiamondMaterial.js`, three-mesh-bvh): real refraction, internal
   bounces and coloured fire, with a slow shimmer while the ring is on screen (off for reduced motion).
-  three.js (0.187) is lazy-loaded, so it is only downloaded on the Weddings page (~160 KB gzipped). Frames are drawn
-  only when the scroll moves. Reduced motion: no ring. Dev only: `window.__ring` is the renderer.
+  Built to the GLB rule: a 15 KB poster render (`public/ring/ring-poster.webp`) shows first and stays as the
+  fallback (no WebGL, Data Saver, 2G); three.js (~180 KB gzipped), the model and the HDRI load only as the section
+  approaches; shaders are pre-compiled (`compileAsync`) so phones don't freeze; frames are drawn on scroll/drag plus
+  the diamond's shimmer while on screen (30 fps on phones). Reduced motion: no ring. Dev only: `window.__ring` is the renderer.
   Check the model's and the HDRI's licences allow use on a commercial website.
 - **Wedding "Imagine" sequence** (`components/ImagineSequence.jsx`): the section pins for four screens of scroll. Each
   "Imagine..." line fades in out of a soft blur, holds, then drifts up and away as the next arrives; the last line,

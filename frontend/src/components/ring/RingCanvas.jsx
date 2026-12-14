@@ -12,7 +12,7 @@ import { asset } from '../../utils/asset';
 // story still lands front-facing on the last line. onInteract fires on the first drag (hides the hint).
 const RESUME_AFTER = 0.04; // how much scroll (pose) after a drag before the ring eases back
 
-export default function RingCanvas({ pose, onInteract, className = '' }) {
+export default function RingCanvas({ pose, onInteract, onFirstFrame, className = '' }) {
   const canvas = useRef(null);
   const ring = useRef(null);
   const drag = useRef(null);
@@ -50,6 +50,7 @@ export default function RingCanvas({ pose, onInteract, className = '' }) {
         const { width, height } = box.getBoundingClientRect();
         r.resize(width, height);
         r.setPose(pose.get());
+        if (r.ready) onFirstFrame?.();
       })
       .catch(() => {});
     return () => {
@@ -98,7 +99,7 @@ export default function RingCanvas({ pose, onInteract, className = '' }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      className={`block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}
+      className={`absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}
     />
   );
 }

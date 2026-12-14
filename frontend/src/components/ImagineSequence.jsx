@@ -1,7 +1,8 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Rotate3d } from 'lucide-react';
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import Eyebrow from './Eyebrow';
+import { asset } from '../utils/asset';
 
 // three.js is only downloaded on the page that shows the ring
 const RingCanvas = lazy(() => import('./ring/RingCanvas'));
@@ -122,6 +123,14 @@ function Finale({ s, i, children }) {
 // The ring's own timeline, on the same scroll as the words:
 //   arrives with the first line (fade up out of a soft blur), turns until the finale arrives (front-facing),
 //   leaves with the finale.
+// Loading follows the GLB rule: a poster still (a real render of the opening pose, 15 KB) shows first and
+// stays as the fallback; three.js, the model and the HDRI load only as the section approaches, and not at all
+// on Data Saver or 2G; once the live ring has drawn its first frame the poster fades out.
+const liteConnection = () => {
+  const c = typeof navigator !== 'undefined' ? navigator.connection : null;
+  return !!c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''));
+};
+
 function Ring({ s, last, className }) {
   const end = last + STAGE_IN; // front-facing exactly as the finale has arrived
   const opacity = useTransform(s, [0, STAGE_IN + 0.05, last + STAGE_OUT, last + 1], [0, 1, 1, 0]);
@@ -129,20 +138,42 @@ function Ring({ s, last, className }) {
   const filter = useTransform(s, [0, STAGE_IN + 0.05, last + STAGE_OUT, last + 1], ['blur(14px)', 'blur(0px)', 'blur(0px)', 'blur(8px)']);
   const pose = useTransform(s, [0, end], [0, 1], { clamp: true });
   const [touched, setTouched] = useState(false);
+  const box = useRef(null);
+  const [near, setNear] = useState(false);
+  const [live, setLive] = useState(false); // the 3D ring has drawn its first frame
+  const [lite] = useState(liteConnection);
+
+  useEffect(() => {
+    if (lite || !box.current) return undefined;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '100% 0px' });
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [lite]);
+
   return (
     <motion.div
+      ref={box}
       // the box bleeds into the page margin (and the gutter on desktop) so the full-size ring has room;
       // the canvas is transparent, so nothing is covered
       className={`relative -mx-[var(--margin)] h-[34vh] md:h-[40vh] lg:-ml-[var(--gutter)] lg:h-[66vh] ${className}`}
       style={{ opacity, y, filter }}
     >
-      <Suspense fallback={null}>
-        <RingCanvas pose={pose} onInteract={() => setTouched(true)} />
-      </Suspense>
-      {/* a quiet hint that the ring can be turned; gone after the first drag */}
+      <img
+        src={asset('ring/ring-poster.webp')}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        className={`pointer-events-none absolute inset-0 size-full object-contain transition-opacity duration-1000 ease-site ${live ? 'opacity-0' : 'opacity-100'}`}
+      />
+      {near && (
+        <Suspense fallback={null}>
+          <RingCanvas pose={pose} onInteract={() => setTouched(true)} onFirstFrame={() => setLive(true)} />
+        </Suspense>
+      )}
+      {/* a quiet hint that the ring can be turned (only once it can be); gone after the first drag */}
       <p
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 type-label text-stone transition-opacity duration-700 ease-site ${touched ? 'opacity-0' : 'opacity-100'}`}
+        className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 type-label text-stone transition-opacity duration-700 ease-site ${live && !touched ? 'opacity-100' : 'opacity-0'}`}
       >
         <Rotate3d className="size-3.5" strokeWidth={1.5} />
         Drag to turn

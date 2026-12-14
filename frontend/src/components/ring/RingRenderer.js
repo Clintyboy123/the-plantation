@@ -130,6 +130,14 @@ export default class RingRenderer {
     this.pivot.add(inner);
     this.model = root;
 
+    // compile every shader before the first frame, off the critical path where the browser allows it, so the
+    // ring doesn't freeze the page as it appears on slower phones
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } catch {
+      /* older browsers compile on first render instead */
+    }
+    if (this.disposed) return;
     this.ready = true;
     this.setPose(this.t);
     this.onReady?.();
@@ -200,10 +208,14 @@ export default class RingRenderer {
   startShimmer() {
     if (this.shimmerRaf || !this.diamonds?.length) return;
     let last = performance.now();
+    let skip = false;
+    // phones draw the shimmer at half rate (30 fps): the drift is slow, so it looks the same and saves battery
+    const half = window.matchMedia('(pointer: coarse)').matches;
     const step = (now) => {
       this.shimmer = (this.shimmer || 0) + ((now - last) / 1000) * SHIMMER_SPEED;
       last = now;
-      this.render();
+      skip = half && !skip;
+      if (!skip) this.render();
       this.shimmerRaf = requestAnimationFrame(step);
     };
     this.shimmerRaf = requestAnimationFrame(step);
