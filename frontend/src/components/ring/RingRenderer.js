@@ -50,6 +50,23 @@ export default class RingRenderer {
     this.user.add(this.pivot);
     this.t = 0;
     this.ready = false;
+
+    // Phones can drop the WebGL context (app switch, screen lock, GPU reset). three.js restores its own state,
+    // but the gold's prefiltered environment lives only on the GPU and comes back empty, which turns the band
+    // black. Rebuild it from the kept HDRI as soon as the context returns.
+    this.onRestored = () => {
+      if (!this.hdr || this.disposed) return;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const env = pmrem.fromEquirectangular(this.hdr).texture;
+      pmrem.dispose();
+      this.env?.dispose();
+      this.env = env;
+      this.scene.environment = env;
+      if (this.fallbackDiamond) this.fallbackDiamond.envMap = env;
+      this.drawnThisFrame = false;
+      this.requestRender();
+    };
+    canvas.addEventListener('webglcontextrestored', this.onRestored);
   }
 
   async load({ model, hdr, draco }) {
@@ -95,6 +112,7 @@ export default class RingRenderer {
       envMapIntensity: 3.4,
     });
     fallbackDiamond.envMapRotation.set(Math.PI, 0, 0);
+    this.fallbackDiamond = fallbackDiamond;
     const diamond = fallbackDiamond;
     this.materials = [metal, diamond];
 
@@ -224,6 +242,7 @@ export default class RingRenderer {
 
   dispose() {
     this.disposed = true;
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     cancelAnimationFrame(this.settleRaf);
     cancelAnimationFrame(this.frameReset);
     this.hdr?.dispose();
