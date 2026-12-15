@@ -62,7 +62,8 @@ export default function ImagineSequence({ lines, finale, ring = false }) {
           </div>
         </div>
 
-        <div className="wrap grid-site h-full content-center items-center gap-y-6">
+        {/* phones (portrait): ring and words sit a little above the geometric middle, at the optical middle */}
+        <div className="wrap grid-site h-full content-center items-center gap-y-6 portrait:pb-[8svh] lg:portrait:pb-0">
           {ring && <Ring s={s} last={lines.length} className="col-span-4 md:col-span-12 lg:order-2 lg:col-span-5" />}
 
           <div className={`${textCol} grid place-items-center text-center lg:order-1`}>

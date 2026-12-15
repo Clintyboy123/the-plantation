@@ -124,7 +124,8 @@ export default function LogoIntro({ onReveal, onDone }) {
         >
           {/* The white fills the whole screen, but the logo is centred in the part a phone always shows (100svh,
               with the browser's address and tool bars visible), so it reads in the middle, not low. */}
-          <div className="absolute inset-x-0 top-0 flex h-svh items-center justify-center">
+          {/* portrait screens: the mark sits at the optical middle, 43% down (pb 14svh), which reads as centred */}
+          <div className="absolute inset-x-0 top-0 flex h-svh items-center justify-center portrait:pb-[14svh]">
             {reduce ? (
               <img src={asset('intro/logo-final.webp')} alt="The Plantation" className="w-[100vw] max-w-none shrink-0 object-contain md:w-[min(54vw,760px)]" />
             ) : (
