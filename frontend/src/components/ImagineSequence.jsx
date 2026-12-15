@@ -51,8 +51,10 @@ export default function ImagineSequence({ lines, finale, ring = false }) {
 
   return (
     <section ref={ref} className="relative bg-ivory" style={{ height: `${stages * 100}vh` }} aria-label="Imagine your wedding at The Plantation">
-      <div className="sticky top-0 h-screen overflow-hidden">
-        <div className="absolute inset-x-0 top-[14vh]">
+      {/* the stage is the visible part of a phone screen (100svh, browser bars showing), so the ring and the
+          words sit in the middle of what you can see */}
+      <div className="sticky top-0 h-svh overflow-hidden">
+        <div className="absolute inset-x-0 top-[14%]">
           <div className="wrap grid-site">
             <div className={`${textCol} flex justify-center`}>
               <Eyebrow>Imagine</Eyebrow>
@@ -76,7 +78,7 @@ export default function ImagineSequence({ lines, finale, ring = false }) {
         </div>
 
         {/* where you are in the sequence */}
-        <div className="absolute inset-x-0 bottom-[12vh]">
+        <div className="absolute inset-x-0 bottom-[12%]">
           <div className="wrap grid-site">
             <ol aria-hidden="true" className={`${textCol} flex justify-center gap-3`}>
               {Array.from({ length: stages }, (_, i) => (

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useMotionValueEvent } from 'motion/react';
-import RingRenderer from './RingRenderer';
+import RingRenderer, { PHONE } from './RingRenderer';
 import { asset } from '../../utils/asset';
 
 // The canvas for the engagement ring. `pose` is a motion value 0..1 (from the scroll); every change redraws
@@ -34,7 +34,7 @@ export default function RingCanvas({ pose, onInteract, onFirstFrame, className =
     const ro = new ResizeObserver(([entry]) => r.resize(entry.contentRect.width, entry.contentRect.height));
     ro.observe(box);
     r.setPose(pose.get());
-    r.load({ model: asset('ring/solitaire-ring.glb'), hdr: asset('ring/pretoria_gardens_1k.hdr'), draco: asset('ring/draco/') })
+    r.load({ model: asset('ring/solitaire-ring.glb?v=2'), hdr: asset(PHONE ? 'ring/pretoria_gardens_512.hdr' : 'ring/pretoria_gardens_1k.hdr'), draco: asset('ring/draco/') })
       .then(() => {
         const { width, height } = box.getBoundingClientRect();
         r.resize(width, height);

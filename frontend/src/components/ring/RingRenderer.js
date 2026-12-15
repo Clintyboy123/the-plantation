@@ -26,12 +26,16 @@ const SCALE = { from: 0.6, to: 1.5 }; // starts small, zooms in as you scroll (C
 // the tipped ring carries its weight low and its stone high, so it drops a little as it grows to stay centred
 const END_DROP = -0.35;
 const ENV_TURN = Math.PI * 0.62; // HDRI rotation
+// Phones (touch screens or narrow windows) get a lighter set-up that looks the same at their size: render
+// resolution capped at 1.5x, one fewer light bounce inside the diamond, no clearcoat layer on the gold.
+export const PHONE =
+  typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
 
 export default class RingRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3; // a mild lift: the garden HDRI is darker than the sunset one
@@ -98,7 +102,7 @@ export default class RingRenderer {
       metalness: 1,
       roughness: 0.1,
       envMapIntensity: 1.9,
-      clearcoat: 0.25,
+      clearcoat: PHONE ? 0 : 0.25,
       clearcoatRoughness: 0.08,
     });
     // fallback stone if the ray-traced diamond cannot be built on this device
@@ -126,7 +130,7 @@ export default class RingRenderer {
       } else {
         try {
           o.geometry = prepareGemGeometry(o.geometry);
-          o.material = createDiamondMaterial(o.geometry, this.hdr);
+          o.material = createDiamondMaterial(o.geometry, this.hdr, { bounces: PHONE ? 3 : 4 });
           this.diamonds.push(o.material);
           this.materials.push(o.material);
         } catch {

@@ -116,39 +116,43 @@ export default function LogoIntro({ onReveal, onDone }) {
           data-lenis-prevent
           data-logo-intro
           role="presentation"
-          className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-white"
+          className="fixed inset-0 z-[80] overflow-hidden bg-white"
           initial={{ opacity: 1 }}
           animate={{ opacity: leaving ? 0 : 1 }}
           transition={{ duration: FADE, ease: easyEase }}
           onClick={leave}
         >
-          {reduce ? (
-            <img src={asset('intro/logo-final.webp')} alt="The Plantation" className="w-[100vw] max-w-none shrink-0 object-contain md:w-[min(54vw,760px)]" />
-          ) : (
-            // multiply: the video's white becomes exactly the page's white, so no frame edge can ever show.
-            // Kept deliberately small: the script spans ~540px on desktop (the video frame is 1.4x the script's width).
-            <video
-              ref={video}
-              className="w-[100vw] max-w-none shrink-0 object-contain mix-blend-multiply md:w-[min(54vw,760px)]"
-              src={asset('intro/logo-write-on.mp4?v=2')} // 960x540, 5.8 s: light enough to start on slow phones
-              muted
-              playsInline
-              preload="auto"
-              aria-label="The Plantation logo"
-            />
-          )}
-          {!leaving && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                leave();
-              }}
-              className="absolute bottom-8 right-[var(--margin)] min-h-11 rounded-full px-5 type-nav text-stone outline-none transition-colors hover:text-forest"
-            >
-              Skip
-            </button>
-          )}
+          {/* The white fills the whole screen, but the logo is centred in the part a phone always shows (100svh,
+              with the browser's address and tool bars visible), so it reads in the middle, not low. */}
+          <div className="absolute inset-x-0 top-0 flex h-svh items-center justify-center">
+            {reduce ? (
+              <img src={asset('intro/logo-final.webp')} alt="The Plantation" className="w-[100vw] max-w-none shrink-0 object-contain md:w-[min(54vw,760px)]" />
+            ) : (
+              // multiply: the video's white becomes exactly the page's white, so no frame edge can ever show.
+              // Kept deliberately small: the script spans ~540px on desktop (the video frame is 1.4x the script's width).
+              <video
+                ref={video}
+                className="w-[100vw] max-w-none shrink-0 object-contain mix-blend-multiply md:w-[min(54vw,760px)]"
+                src={asset('intro/logo-write-on.mp4?v=2')} // 960x540, 5.8 s: light enough to start on slow phones
+                muted
+                playsInline
+                preload="auto"
+                aria-label="The Plantation logo"
+              />
+            )}
+            {!leaving && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  leave();
+                }}
+                className="absolute bottom-8 right-[var(--margin)] min-h-11 rounded-full px-5 type-nav text-stone outline-none transition-colors hover:text-forest"
+              >
+                Skip
+              </button>
+            )}
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
