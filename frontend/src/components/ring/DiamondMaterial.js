@@ -20,13 +20,13 @@ export function prepareGemGeometry(geometry) {
 }
 
 export function createDiamondMaterial(geometry, envMap, opts = {}) {
-  const bvh = new MeshBVH(geometry, { maxLeafSize: 1 });
+  const bvh = new MeshBVH(geometry, { maxLeafSize: opts.leafSize ?? 1 });
   const bvhUniform = new MeshBVHUniformStruct();
   bvhUniform.updateFrom(bvh);
 
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { BOUNCES: opts.bounces ?? 4 },
+    defines: { BOUNCES: opts.bounces ?? 4, ...(opts.singleTrace ? { SINGLE_TRACE: 1 } : {}) },
     uniforms: {
       envMap: { value: envMap },
       envRotation: { value: new THREE.Matrix3() },
@@ -116,9 +116,18 @@ export function createDiamondMaterial(geometry, envMap, opts = {}) {
         vec3 rd = normalize(vWorldPosition - cameraPosition);
 
         vec3 col;
-        col.r = sampleEnv(traceThroughStone(rd, n, max(ior * (1.0 - dispersion), 1.0)), camDir).r;
-        col.g = sampleEnv(traceThroughStone(rd, n, max(ior, 1.0)), camDir).g;
-        col.b = sampleEnv(traceThroughStone(rd, n, max(ior * (1.0 + dispersion), 1.0)), camDir).b;
+        #ifdef SINGLE_TRACE
+          // phones: trace once; the fire comes from fanning the exit direction per colour (3x cheaper)
+          vec3 exitDir = traceThroughStone(rd, n, max(ior, 1.0));
+          vec3 fan = normalize(cross(exitDir, n + vec3(0.0001))) * dispersion * 1.4;
+          col.r = sampleEnv(normalize(exitDir - fan), camDir).r;
+          col.g = sampleEnv(exitDir, camDir).g;
+          col.b = sampleEnv(normalize(exitDir + fan), camDir).b;
+        #else
+          col.r = sampleEnv(traceThroughStone(rd, n, max(ior * (1.0 - dispersion), 1.0)), camDir).r;
+          col.g = sampleEnv(traceThroughStone(rd, n, max(ior, 1.0)), camDir).g;
+          col.b = sampleEnv(traceThroughStone(rd, n, max(ior * (1.0 + dispersion), 1.0)), camDir).b;
+        #endif
         col *= tint;
 
         // surface reflection (fresnel), strongest at grazing angles on the crown facets
@@ -140,3 +149,4 @@ export function updateDiamond(material, camera, renderer) {
   u.viewMatrixInverse.value.copy(camera.matrixWorld);
   u.projectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
 }
+

@@ -361,7 +361,9 @@ server {
   (`public/ring/solitaire-ring.glb`, 34 KB, Draco; decoder self-hosted in `public/ring/draco/`; the original and the
   script are also on Zet in `WEBSITES TO DO/The Plantation/ring-model/`) lit only by the Pretoria Gardens HDRI (`public/ring/pretoria_gardens_1k.hdr`;
   phones load `pretoria_gardens_512.hdr`, both cut down from the 92 MB 4K EXR in Blender). Phones also render at 1.5x
-  pixel ratio, with 3 light bounces in the diamond and no clearcoat on the gold. It arrives with the first line, turns in Y and Z through the three lines
+  pixel ratio (stepping down to 1x by themselves if scroll frames run slow), use a single-ray diamond (one trace
+  with the fire fanned from it, 3 bounces: ~3x cheaper on the graphics chip, where ~99% of the ring's cost is) and
+  no clearcoat on the gold. It arrives with the first line, turns in Y and Z through the three lines
   until it faces the visitor exactly as the finale arrives, tipped towards them so the stone's table faces you
   (like a ring on a display; X 1.0 rad), zooming in from small (x0.6 to x1.5, dropping slightly to stay centred), and leaves with the finale.
   Drag to turn it (mouse: any direction; touch: sideways, so vertical swipes still scroll); a "Drag to turn" hint

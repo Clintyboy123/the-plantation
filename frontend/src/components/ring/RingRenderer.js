@@ -27,7 +27,8 @@ const SCALE = { from: 0.6, to: 1.5 }; // starts small, zooms in as you scroll (C
 const END_DROP = -0.35;
 const ENV_TURN = Math.PI * 0.62; // HDRI rotation
 // Phones (touch screens or narrow windows) get a lighter set-up that looks the same at their size: render
-// resolution capped at 1.5x, one fewer light bounce inside the diamond, no clearcoat layer on the gold.
+// resolution capped at 1.5x (stepping down to 1x by itself if frames run slow), a single-ray diamond with
+// 3 bounces, no clearcoat layer on the gold.
 export const PHONE =
   typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
 
@@ -130,7 +131,9 @@ export default class RingRenderer {
       } else {
         try {
           o.geometry = prepareGemGeometry(o.geometry);
-          o.material = createDiamondMaterial(o.geometry, this.hdr, { bounces: PHONE ? 3 : 4 });
+          // phones: one ray per pixel with the colour fire fanned from it, 3 bounces (~3x cheaper on the
+          // graphics chip, which is where the diamond's cost is: ~99% of the ring's frame time)
+          o.material = createDiamondMaterial(o.geometry, this.hdr, PHONE ? { bounces: 3, singleTrace: true } : { bounces: 4 });
           this.diamonds.push(o.material);
           this.materials.push(o.material);
         } catch {
@@ -175,6 +178,25 @@ export default class RingRenderer {
     this.pivot.scale.setScalar(SCALE.from + (SCALE.to - SCALE.from) * e);
     this.pivot.position.y = END_DROP * e;
     this.requestRender();
+  }
+
+  // Safety net for slower phones: while the ring is being moved (frames drawn back to back), if they average
+  // slower than ~40 fps the render resolution steps down once, from 1.5x to 1x.
+  watchPace() {
+    if (!PHONE || this.steppedDown) return;
+    const now = performance.now();
+    const gap = now - (this.lastDraw || 0);
+    this.lastDraw = now;
+    if (gap > 60) return; // not consecutive frames
+    this.paceSamples = (this.paceSamples || []).concat(gap).slice(-30);
+    if (this.paceSamples.length < 30) return;
+    const avg = this.paceSamples.reduce((a, b) => a + b, 0) / 30;
+    if (avg > 25 && this.renderer.getPixelRatio() > 1) {
+      this.steppedDown = true;
+      this.renderer.setPixelRatio(1);
+      const { width, height } = this.canvas.getBoundingClientRect();
+      this.renderer.setSize(width, height, false);
+    }
   }
 
   rotateBy(dx, dy) {
@@ -223,6 +245,7 @@ export default class RingRenderer {
   render() {
     if (!this.ready || this.disposed) return;
     this.drawnThisFrame = true;
+    this.watchPace();
     if (!this.frameReset) {
       this.frameReset = requestAnimationFrame(() => {
         this.frameReset = 0;
