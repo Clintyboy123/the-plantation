@@ -26,9 +26,9 @@ const SCALE = { from: 0.6, to: 1.5 }; // starts small, zooms in as you scroll (C
 // the tipped ring carries its weight low and its stone high, so it drops a little as it grows to stay centred
 const END_DROP = -0.35;
 const ENV_TURN = Math.PI * 0.62; // HDRI rotation
-// Phones (touch screens or narrow windows) get a lighter set-up that looks the same at their size: render
-// resolution capped at 1.5x (stepping down to 1x by itself if frames run slow), a single-ray diamond with
-// 3 bounces, no clearcoat layer on the gold.
+// Phones (touch screens or narrow windows) get a lighter set-up that looks the same at their size: 2x while
+// moving and full sharpness when still (stepping down to 1.5x while moving if frames run slow), a single-ray
+// diamond with 3 bounces, no clearcoat layer on the gold.
 export const PHONE =
   typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
 
@@ -36,7 +36,12 @@ export default class RingRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2));
+    // Render resolution: while the ring moves it draws at up to 2x (smooth); once it stops it redraws a single
+    // frame at the screen's full sharpness (up to 3x on phones), so it is crisp whenever you look at it.
+    const dpr = window.devicePixelRatio || 1;
+    this.dprMove = Math.min(dpr, 2);
+    this.dprStill = Math.min(dpr, PHONE ? 3 : 2);
+    this.renderer.setPixelRatio(this.dprMove);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3; // a mild lift: the garden HDRI is darker than the sunset one
@@ -181,7 +186,7 @@ export default class RingRenderer {
   }
 
   // Safety net for slower phones: while the ring is being moved (frames drawn back to back), if they average
-  // slower than ~40 fps the render resolution steps down once, from 1.5x to 1x.
+  // slower than ~40 fps the moving resolution steps down once, from 2x to 1.5x (still frames stay sharp).
   watchPace() {
     if (!PHONE || this.steppedDown) return;
     const now = performance.now();
@@ -191,11 +196,10 @@ export default class RingRenderer {
     this.paceSamples = (this.paceSamples || []).concat(gap).slice(-30);
     if (this.paceSamples.length < 30) return;
     const avg = this.paceSamples.reduce((a, b) => a + b, 0) / 30;
-    if (avg > 25 && this.renderer.getPixelRatio() > 1) {
+    if (avg > 25 && this.dprMove > 1.5) {
       this.steppedDown = true;
-      this.renderer.setPixelRatio(1);
-      const { width, height } = this.canvas.getBoundingClientRect();
-      this.renderer.setSize(width, height, false);
+      this.dprMove = 1.5;
+      this.setDpr(this.dprMove);
     }
   }
 
@@ -222,8 +226,16 @@ export default class RingRenderer {
     this.settleRaf = requestAnimationFrame(step);
   }
 
+  setDpr(d) {
+    if (this.renderer.getPixelRatio() === d || !this.cssW) return;
+    this.renderer.setPixelRatio(d);
+    this.renderer.setSize(this.cssW, this.cssH, false);
+  }
+
   resize(width, height) {
     if (!width || !height) return;
+    this.cssW = width;
+    this.cssH = height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // keep the ring the same size on narrow (portrait) boxes: pull the camera back instead of cropping
@@ -235,6 +247,17 @@ export default class RingRenderer {
   // At most one draw per frame. Scroll, drag, settle and resize all ask for a frame here; if this frame has
   // already been drawn, the request is kept and drawn once on the next frame.
   requestRender() {
+    // moving: draw at the moving resolution, and redraw sharp once it has been still for a moment
+    if (this.dprStill !== this.dprMove) {
+      this.setDpr(this.dprMove);
+      clearTimeout(this.sharpTimer);
+      this.sharpTimer = setTimeout(() => {
+        if (this.disposed) return;
+        this.setDpr(this.dprStill);
+        this.drawnThisFrame = false;
+        this.render();
+      }, 180);
+    }
     if (this.drawnThisFrame) {
       this.dirty = true;
       return;
@@ -272,6 +295,7 @@ export default class RingRenderer {
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     cancelAnimationFrame(this.settleRaf);
     cancelAnimationFrame(this.frameReset);
+    clearTimeout(this.sharpTimer);
     this.hdr?.dispose();
     this.model?.traverse((o) => o.geometry?.dispose());
     this.materials?.forEach((m) => m.dispose());

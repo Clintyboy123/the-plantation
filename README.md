@@ -360,8 +360,9 @@ server {
   `ImagineSequence` with `ring`): the supplied solitaire GLB, slimmed in Blender with `tools/slim_ring.py`
   (`public/ring/solitaire-ring.glb`, 34 KB, Draco; decoder self-hosted in `public/ring/draco/`; the original and the
   script are also on Zet in `WEBSITES TO DO/The Plantation/ring-model/`) lit only by the Pretoria Gardens HDRI (`public/ring/pretoria_gardens_1k.hdr`;
-  phones load `pretoria_gardens_512.hdr`, both cut down from the 92 MB 4K EXR in Blender). Phones also render at 1.5x
-  pixel ratio (stepping down to 1x by themselves if scroll frames run slow), use a single-ray diamond (one trace
+  phones load `pretoria_gardens_512.hdr`, both cut down from the 92 MB 4K EXR in Blender). Phones draw at 2x while the ring
+  moves and redraw one sharp frame at their full pixel ratio (up to 3x) when it stops (the moving ratio steps down
+  to 1.5x by itself if scroll frames run slow), use a single-ray diamond (one trace
   with the fire fanned from it, 3 bounces: ~3x cheaper on the graphics chip, where ~99% of the ring's cost is) and
   no clearcoat on the gold. It arrives with the first line, turns in Y and Z through the three lines
   until it faces the visitor exactly as the finale arrives, tipped towards them so the stone's table faces you
